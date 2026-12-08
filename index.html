@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#006874" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>Taqi store - جرد مخزن المستهلكات الطبية</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -55,7 +58,6 @@
           <i data-lucide="file-plus-2" class="w-4 h-4"></i>
           <span>صنف جديد</span>
         </button>
-        <button id="btnGoogleLogin" class="bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition">تسجيل الدخول بجوجل</button>
         <span id="cloudStatus" class="text-[11px] text-teal-100">الحفظ على هذا الجهاز</span>
         <button id="btnOpenSync" class="hidden bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg items-center gap-1.5 transition" title="إعدادات المزامنة القديمة">
           <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -563,24 +565,22 @@
       finally { cloudBusy = false; }
     }
 
-    async function handleGoogleLogin() {
-      const { data: { user } } = await supabaseClient.auth.getUser();
-      if (user) {
-        const { error } = await supabaseClient.auth.signOut();
-        if (error) showToast('تعذر تسجيل الخروج: ' + error.message, 'error');
-        else { setCloudStatus('تم تسجيل الخروج'); document.getElementById('btnGoogleLogin').textContent = 'تسجيل الدخول بجوجل'; }
-        return;
+    async function ensureAnonymousCloudSession() {
+      try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (session) return restoreOrCreateCloudBackup();
+        setCloudStatus('جاري تفعيل النسخ السحابي...');
+        const { error } = await supabaseClient.auth.signInAnonymously();
+        if (error) throw error;
+      } catch (e) {
+        console.error(e);
+        setCloudStatus('الحفظ محليًا؛ فعّل Anonymous Sign-ins في Supabase', true);
       }
-      const { error } = await supabaseClient.auth.signInWithOAuth({
-        provider: 'google', options: { redirectTo: window.location.href.split('#')[0] }
-      });
-      if (error) showToast('تعذر بدء تسجيل الدخول: ' + error.message, 'error');
     }
 
     async function restoreOrCreateCloudBackup() {
       const { data: { user } } = await supabaseClient.auth.getUser();
       if (!user) return;
-      document.getElementById('btnGoogleLogin').textContent = 'تسجيل الخروج';
       setCloudStatus('جاري فحص النسخة السحابية...');
       const { data, error } = await supabaseClient.from('warehouse_backups')
         .select('payload, updated_at').eq('user_id', user.id).maybeSingle();
@@ -1050,12 +1050,14 @@
       loadState();
       render();
       setupSpeechRecognition();
-      document.getElementById('btnGoogleLogin').addEventListener('click', handleGoogleLogin);
       supabaseClient.auth.onAuthStateChange((event) => {
         if (event === 'SIGNED_IN') setTimeout(restoreOrCreateCloudBackup, 0);
-        if (event === 'SIGNED_OUT') { document.getElementById('btnGoogleLogin').textContent = 'تسجيل الدخول بجوجل'; setCloudStatus('الحفظ على هذا الجهاز'); }
+        if (event === 'SIGNED_OUT') setCloudStatus('الحفظ على هذا الجهاز');
       });
-      restoreOrCreateCloudBackup();
+      ensureAnonymousCloudSession();
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(err => console.warn('PWA worker:', err)));
+      }
 
       document.getElementById('btnOpenSync').addEventListener('click', () => {
         document.getElementById('syncEnabled').checked = state.syncEnabled;

@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Taqi store - جرد مخزن المستهلكات الطبية",
+  "short_name": "Taqi store",
+  "description": "إدارة وجرد مخزن المستهلكات الطبية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#006874",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
